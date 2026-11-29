@@ -734,7 +734,10 @@ zephyr-reviewer triage-benchmark run triage-benchmark.json --repo ~/zephyrprojec
 comments and none of the labels it was given. It reports how often the cause was located, how
 often in a file or directory the fix touched, how the proposed labels and priority compare with
 the ones given, how often the named commit is one the fix's removed lines are blamed on, and the
-cost. A finished entry is not run again, and `--analyze-only` scores a directory without a model.
+cost. Blame is a witness there, not the truth: it also names a commit that moved, sorted or reworked
+the lines. So a triage that names another commit is listed with both commits, to be read, and is
+not counted as wrong; and a commit that the report itself gives is counted apart. A finished entry
+is not run again, and `--analyze-only` scores a directory without a model.
 
 ## Benchmarking against history
 

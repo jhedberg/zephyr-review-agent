@@ -70,6 +70,11 @@ def _git(root: str, *args: str) -> str:
     return subprocess.run(["git", "-C", root, *args], capture_output=True, text=True, check=False).stdout.strip()
 
 
+def _in_history(root: str, sha: str, of: str) -> bool:
+    done = subprocess.run(["git", "-C", root, "merge-base", "--is-ancestor", sha, of], capture_output=True, check=False)
+    return done.returncode == 0
+
+
 def entry_from(node: dict[str, Any], root: str) -> Entry | None:
     """An entry when the issue has one merged fix whose commits are in the clone."""
     prs = [p for p in ((node.get("closedByPullRequestsReferences") or {}).get("nodes") or []) if p and p.get("merged")]
@@ -86,7 +91,9 @@ def entry_from(node: dict[str, Any], root: str) -> Entry | None:
     culprits: list[str] = []
     for sha in _git(root, "rev-list", f"{before}..{last}").splitlines():
         found = culprit_by_blame(root, sha)
-        if found and found[1] >= 0.5 and found[0] not in culprits:
+        # A later commit of the fix removes lines that an earlier commit of the same fix added. That commit
+        # is not in the tree the issue is triaged against, so no triage could name it.
+        if found and found[1] >= 0.5 and found[0] not in culprits and _in_history(root, found[0], before):
             culprits.append(found[0])
     return Entry(
         number=int(node["number"]),
@@ -170,6 +177,10 @@ def score(entry: Entry, record: dict[str, Any]) -> dict[str, Any]:
         "culprit_known": bool(entry.culprits),
         "culprit_named": bool(culprit),
         "culprit_hit": bool(culprit) and culprit in entry.culprits,
+        "culprit": culprit,
+        "blamed": list(entry.culprits),
+        # A report that names the commit itself (a bisection, a "since <sha>") is not a find of the triage.
+        "culprit_in_report": len(culprit) >= 7 and culprit[:7] in entry.body,
         "cost": float((record.get("usage") or {}).get("cost") or 0.0),
         "seconds": float(record.get("seconds") or 0.0),
     }
@@ -185,6 +196,14 @@ def report(scores: list[dict[str, Any]]) -> dict[str, Any]:
 
     with_culprit = [s for s in done if s["culprit_known"]]
     named = [s for s in with_culprit if s["culprit_named"]]
+    # Blame of the lines a fix removes is a witness, not the truth: it also names the commit that moved,
+    # sorted or reworked those lines, and a defect that a later commit exposed has no removed line of
+    # its own. A named commit that blame does not name is therefore listed to be read, not counted wrong.
+    differ = [
+        {"issue": s["issue"], "named": s.get("culprit", ""), "blamed": list(s.get("blamed") or [])}
+        for s in named
+        if not s["culprit_hit"] and s.get("culprit")  # a score saved before the commits were kept has none
+    ]
     with_priority = [s for s in done if s["priority_known"]]
     proposed = sum(s["labels_proposed"] for s in done)
     truth = sum(s["labels_truth"] for s in done)
@@ -204,6 +223,8 @@ def report(scores: list[dict[str, Any]]) -> dict[str, Any]:
         "culprit_known": len(with_culprit),
         "culprit_named": len(named),
         "culprit_hit_of_named_pct": share("culprit_hit", named),
+        "culprit_in_report": sum(1 for s in named if s.get("culprit_in_report")),
+        "culprit_differs": differ,
         "cost_total": round(sum(s["cost"] for s in done), 2),
         "cost_median": round(statistics.median([s["cost"] for s in done]), 3) if done else 0.0,
         "seconds_median": round(statistics.median([s["seconds"] for s in done]), 1) if done else 0.0,
@@ -219,11 +240,45 @@ def render(r: dict[str, Any]) -> str:
             f"labels: {r['label_precision_pct']}% of those proposed were given, "
             f"{r['label_recall_pct']}% of those given were proposed",
             f"priority: same as given in {r['priority_hit_pct']}% of {r['priority_compared']} compared",
-            f"introducing commit: named in {r['culprit_named']} of {r['culprit_known']} with a known one, "
-            f"right in {r['culprit_hit_of_named_pct']}% of those named",
+            f"introducing commit: named in {r['culprit_named']} of {r['culprit_known']} where blame of the "
+            f"fix's removed lines names one; the same commit in {r['culprit_hit_of_named_pct']}% of those named; "
+            f"{r.get('culprit_in_report', 0)} of the named ones are given in the report itself",
+            *_differing(r.get("culprit_differs") or []),
             f"cost: ${r['cost_total']} in all, ${r['cost_median']} median; {r['seconds_median']}s median",
         ]
     )
+
+
+def _differing(differ: list[dict[str, Any]]) -> list[str]:
+    """The triages that named another commit than blame does, one line each, to be read by a person."""
+    if not differ:
+        return []
+    out = [
+        f"  another commit than blame names in {len(differ)}; blame also lands on commits that moved or "
+        "reworked the lines, so read these before counting them as wrong:"
+    ]
+    for d in differ:
+        named = d.get("named_as") or d["named"][:12]
+        blamed = "; ".join(d.get("blamed_as") or [b[:12] for b in d["blamed"]])
+        order = f" ({d['order']})" if d.get("order") else ""
+        out.append(f"  #{d['issue']}: named {named}{order}; blame: {blamed}")
+    return out
+
+
+def describe_differing(differ: list[dict[str, Any]], root: str) -> None:
+    """Add to each entry what the commits are (short id, date, subject) and whether the named one is older
+    or newer than every blamed one: a named commit that is older was there before the lines were reworked."""
+
+    def one(sha: str) -> str:
+        return _git(root, "log", "-1", "--date=short", "--format=%h %cd %s", sha) or sha[:12]
+
+    for d in differ:
+        d["named_as"] = one(d["named"])
+        d["blamed_as"] = [one(b) for b in d["blamed"]]
+        if d["blamed"] and all(_in_history(root, d["named"], b) for b in d["blamed"]):
+            d["order"] = "older than what blame names"
+        elif d["blamed"] and all(_in_history(root, b, d["named"]) for b in d["blamed"]):
+            d["order"] = "newer than what blame names"
 
 
 async def triage_entry(
@@ -299,6 +354,7 @@ async def run_benchmark(
 
     scores = await asyncio.gather(*(one(e) for e in entries))
     result = {"summary": report(list(scores)), "entries": list(scores)}
+    describe_differing(result["summary"]["culprit_differs"], root)
     base.mkdir(parents=True, exist_ok=True)
     (base / "report.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     return result
