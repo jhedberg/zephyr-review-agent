@@ -12,12 +12,18 @@ only history-walking queries (log, blame) degrade, and they say so.
 from __future__ import annotations
 
 import fnmatch
+import os
 import re
 import subprocess
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
 _GREP_LINE = re.compile(r"^(?P<path>.*?):(?P<line>\d+):(?P<text>.*)$")
+
+
+PATCH_CHECK_SECONDS = 60
+_UNREADABLE = re.compile(r"unable to read|could not (?:read|fetch)|promisor|missing blob", re.I)
 
 
 class GitError(RuntimeError):
@@ -257,6 +263,46 @@ class GitRepo:
             check=False,
         )
         return proc.returncode == 0
+
+    def patch_applies(self, patch: str) -> bool | None:
+        """Whether the lines of a unified diff match the tree of this commit; None when that could not be
+        checked.
+
+        The check runs against a throwaway index that is read from the commit, so neither the work tree
+        nor the repository's own index is touched, and nothing of the patch is written anywhere. What a
+        model gets wrong in a patch whose lines are right is not held against it: the line counts in the
+        hunk headers are recounted, and a hunk with little or no context is taken at the lines it names.
+        The lines it removes and the context it does give must be there."""
+        if not patch.strip():
+            return None
+        with tempfile.TemporaryDirectory() as tmp:
+            # The repository is the one this object was made for, whatever the caller's environment names.
+            env = {k: v for k, v in os.environ.items() if k not in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE")}
+            env["GIT_INDEX_FILE"] = os.path.join(tmp, "index")
+            git = ["git", "-C", str(self.root)]
+            try:
+                read = subprocess.run(
+                    [*git, "read-tree", self.sha],
+                    env=env,
+                    capture_output=True,
+                    check=False,
+                    timeout=PATCH_CHECK_SECONDS,
+                )
+                if read.returncode != 0:
+                    return None
+                check = subprocess.run(
+                    [*git, "apply", "--cached", "--check", "--recount", "--unidiff-zero", "-"],
+                    env=env,
+                    input=patch.rstrip("\n").encode() + b"\n",
+                    capture_output=True,
+                    check=False,
+                    timeout=PATCH_CHECK_SECONDS,
+                )
+            except subprocess.TimeoutExpired:
+                return None
+        if check.returncode != 0 and _UNREADABLE.search(check.stderr.decode("utf-8", "replace")):
+            return None  # a file's content could not be had (a partial clone that cannot fetch): not a verdict
+        return check.returncode == 0
 
     def commit_info(self, sha: str) -> dict[str, str] | None:
         """One commit's id, author, date, subject and body."""

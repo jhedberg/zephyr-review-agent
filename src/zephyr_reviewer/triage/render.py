@@ -35,6 +35,19 @@ ADVISORY = (
 )
 
 
+# Under a suggested patch. The verdict is about the cause; nothing has shown that the patch is right.
+PATCH_NOTES = {
+    True: "<sub>The lines of the patch match the analysed commit. It was not built or tested.</sub>",
+    None: "<sub>The patch was not checked against the tree, built or tested.</sub>",
+}
+
+
+def _fence(text: str) -> str:
+    """A code fence that the text cannot close: longer than any run of backticks in it."""
+    longest = max((len(run) for run in re.findall(r"`+", text)), default=0)
+    return "`" * max(3, longest + 1)
+
+
 def marker(tag: str = TAG) -> str:
     return f"<!-- {tag} -->"
 
@@ -106,8 +119,9 @@ def render_comment(
         out += ["", "### Introduced by", "", f"{line} · confidence {k.confidence}", "", _brief(k.reason, 2, 300)]
     if triage.fix and triage.located:
         out += ["", "### Suggested fix", "", _brief(triage.fix, 2, 400)]
-        if triage.patch:
-            out += ["", "```diff", triage.patch.replace("```", "'''"), "```"]
+        if triage.patch and triage.patch_applies is not False:
+            fence = _fence(triage.patch)  # the patch is posted as it was checked, not rewritten to fit a fence
+            out += ["", f"{fence}diff", triage.patch, fence, "", PATCH_NOTES[triage.patch_applies]]
     if comparisons:
         out += ["", "### Proposed fixes", "", COMPARED_NOTE, ""]
         for c in comparisons:

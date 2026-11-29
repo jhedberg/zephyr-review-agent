@@ -656,7 +656,11 @@ How a run goes:
 4. **The commit.** For a located cause the model traces the lines with `blame`, `search_history`
    and `show_commit`, tools only a triage run is given. It names a commit only when that commit's
    patch creates the defect, with a confidence.
-5. **The filing.** Labels, a priority with its reason, likely duplicates and a fix.
+5. **The filing.** Labels, a priority with its reason, likely duplicates and a fix. A patch the
+   model gives for the fix is checked against the analysed commit: one whose lines do not match
+   it is kept with the run and not posted. One that matches is posted as it was given, with a
+   note that it was not built or tested. The check says that the patch is about the code that
+   is there, not that the fix is right.
 
 6. **Proposed fixes.** Pull requests that close or refer to the issue are not input to any of
    the above. Once the triage stands, a separate agent reads their diffs and sets each against it:
