@@ -19,7 +19,13 @@ from zephyr_reviewer.review.discussion import Discussion
 from zephyr_reviewer.review.followup import as_claims, dismissed_findings, open_findings, parse_posted
 from zephyr_reviewer.review.github_api import GitHub, PullRequest
 from zephyr_reviewer.review.openrouter import Usage
-from zephyr_reviewer.review.render import finding_key, inline_comments, inline_marker, preview_inline
+from zephyr_reviewer.review.render import (
+    ABOUT_A_COMMIT_MESSAGE,
+    finding_key,
+    inline_comments,
+    inline_marker,
+    preview_inline,
+)
 from zephyr_reviewer.review.schema import Finding, Review, parse_review
 
 FILE = "drivers/i2c/i2c_foo.c"
@@ -110,6 +116,38 @@ def test_the_comment_on_a_file_names_no_line_and_offers_no_suggestion_block():
     (c,) = inline_comments(Review("s", "comment", "high", [f]), TAG)
     assert "This is about line" not in c["body"]
     assert f"--- [1] {FILE} (the file as a whole) ---" in preview_inline([c])
+
+
+def test_a_comment_about_a_commit_message_says_that_it_is_not_about_the_file():
+    """GitHub has no thread for a commit message. The finding keeps the thread a file gives it, which is
+    where it is set aside or answered, and says first what it is about."""
+    f = Finding(
+        file=FILE,
+        line=0,
+        severity="low",
+        category="commit_message",
+        title="Trailer is not in the documented form",
+        problem="the Assisted-by trailer does not name a tool and a model",
+        recommendation="write it as the guidelines give it",
+        on_file=True,
+    )
+    (c,) = inline_comments(Review("s", "comment", "high", [f]), TAG)
+    assert c["subject_type"] == "file" and c["path"] == FILE
+    title, text, severity, fix = parse_posted(c["body"])
+    assert title == "Trailer is not in the documented form"
+    assert text.startswith(ABOUT_A_COMMIT_MESSAGE + " The Assisted-by trailer does not name")
+    assert "not about this file" in ABOUT_A_COMMIT_MESSAGE and "thread" in ABOUT_A_COMMIT_MESSAGE
+    # A line the model gave for it is not a place in the file to point at.
+    f.line = 40
+    (c,) = inline_comments(Review("s", "comment", "high", [f]), TAG)
+    assert "This is about line" not in c["body"] and ABOUT_A_COMMIT_MESSAGE in c["body"]
+    # Any other finding on a file is about the file, and one on a changed line is where it belongs.
+    f.category = "bug"
+    (c,) = inline_comments(Review("s", "comment", "high", [f]), TAG)
+    assert ABOUT_A_COMMIT_MESSAGE not in c["body"] and "This is about line 40" in c["body"]
+    f.category, f.on_file, f.inline, f.line = "commit_message", False, True, 17
+    (c,) = inline_comments(Review("s", "comment", "high", [f]), TAG)
+    assert ABOUT_A_COMMIT_MESSAGE not in c["body"] and c["line"] == 17
 
 
 def test_publish_posts_it_on_the_file_after_the_inline_review():

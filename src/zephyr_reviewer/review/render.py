@@ -437,15 +437,27 @@ def inline_comments(
     return comments
 
 
+ABOUT_A_COMMIT_MESSAGE = (
+    "This is about a commit message, not about this file. "
+    "It is posted here so that it has a thread to answer or resolve."
+)
+
+
 def file_comment(f: Finding, tag: str = "zephyr-reviewer") -> dict[str, Any]:
     """The review comment for a finding that has no line it can be anchored to, in a file the pull request
     changes: on the file as a whole (``subject_type`` "file"), in the form of an inline comment. It has a
     thread like one, which is where a person sets a finding aside and where a later run answers it; a
     finding that is only in the summary comment has neither. Suggested code is shown as code to read: there
-    are no lines for a suggestion block to replace."""
+    are no lines for a suggestion block to replace.
+
+    A finding about a commit message names a file because the models have to name one, and often it is not
+    about that file at all. GitHub has no thread for a commit message, so the comment stays on the file,
+    and says what it is about."""
     badge = f"{SEVERITY_BADGE.get(f.severity, f.severity)}{' (speculative)' if f.speculative else ''}"
     text = finding_text(f)
-    if f.line:
+    if f.category == "commit_message":
+        text = f"{ABOUT_A_COMMIT_MESSAGE} {text}"
+    elif f.line:
         text += f" This is about line {f.line}, which the pull request does not change."
     body = [inline_marker(tag, finding_key(f)), f"**{posted(f.title)}** · {badge}", "", text]
     if f.recommendation:
