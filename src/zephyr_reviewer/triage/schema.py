@@ -67,8 +67,10 @@ TRIAGE_TOOL = {
                     "type": "string",
                     "enum": VERDICTS,
                     "description": "confirmed: the code has the defect, shown by reading it. plausible: a likely "
-                    "cause, with a link you could not check. cannot_confirm: no cause found. not_a_bug: the code "
-                    "behaves as documented. needs_info: the report lacks what is needed to look.",
+                    "cause, with a link you could not check. cannot_confirm: no cause found. not_a_bug: the "
+                    "reported outcome itself is documented, or follows from use outside the documented contract, "
+                    "or no failure is alleged. "
+                    "needs_info: the report lacks what is needed to look.",
                 },
                 "summary": {
                     "type": "string",
