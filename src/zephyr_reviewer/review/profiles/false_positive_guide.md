@@ -83,6 +83,11 @@ For each finding, be able to answer these from code you actually read:
 - What code did you check that could already prevent it, and why does it not?
 - What breaks, for whom?
 - Is any step above an assumption? Then mark the finding `speculative`.
+- Does it say what CI, a compliance check or twister does with this change (fails, rejects, warns)?
+  That is a fact about this head, not a consequence to derive: `ci_status` shows it. If the check
+  passed, the statement is false and comes out of the finding. If it has not finished, say what the
+  rule or the tool requires and leave out what CI will do. That a script has a rule does not show
+  that CI runs it on this input: a check of the diff never sees a commit message.
 
 Record the lookups you made in `evidence`. A finding whose evidence is only the diff and the commit
 message has not been verified.
