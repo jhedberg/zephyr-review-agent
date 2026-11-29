@@ -100,23 +100,24 @@ def plan(
 
 
 def carry_out(gh: GitHub, issue: Issue, p: Plan, *, log: Callable[[str], None] = print) -> dict[str, list[str]]:
-    """Apply a plan; returns what was done. A failure is logged, not raised: the comment is still worth
-    posting. Of several candidate assignees only the first is assigned."""
+    """Apply a plan; returns what was done, which is what GitHub answers that the issue now has: it accepts
+    a request and leaves out a user it will not assign. A failure is logged, not raised: the comment is
+    still worth posting. Of several candidate assignees only the first is assigned."""
     done: dict[str, list[str]] = {"labels": [], "assignees": []}
     labels = [*p.labels, *([p.priority] if p.priority else [])]
     if labels:
         try:
-            gh.add_labels(issue.number, labels)
-            done["labels"] = labels
-            log(f"triage: added label(s) {', '.join(labels)}")
+            has = {name.lower() for name in gh.add_labels(issue.number, labels)}
+            done["labels"] = [lab for lab in labels if lab.lower() in has]
+            log(f"triage: added label(s) {', '.join(done['labels']) or 'none'}")
         except GitHubError as exc:
             log(f"::warning::could not add labels: {exc}")
     who = [login for login, _ in p.assignees[:1]]
     if who:
         try:
-            gh.add_assignees(issue.number, who)
-            done["assignees"] = who
-            log(f"triage: assigned {', '.join(who)}")
+            has = {login.lower() for login in gh.add_assignees(issue.number, who)}
+            done["assignees"] = [login for login in who if login.lower() in has]
+            log(f"triage: assigned {', '.join(done['assignees']) or 'nobody'}")
         except GitHubError as exc:
             log(f"::warning::could not assign: {exc}")
     return done
