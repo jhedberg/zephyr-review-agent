@@ -24,7 +24,7 @@ from ..review.discussion import sanitize
 from ..review.github_api import GitHub, GitHubError, event_payload
 from ..review.mcp_client import ToolBridge, stdio_params
 from ..review.openrouter import OpenRouter
-from .decide import Proposal, area_lines, commit_resolver, describe_culprit, propose
+from .decide import Proposal, area_lines, check_patch, commit_resolver, describe_culprit, propose
 from .fixes import LinkedPull, before_the_fixes, load_linked_pulls
 from .issue import Issue, find_hints
 from .pipeline import TriageRun, run_triage
@@ -459,6 +459,9 @@ def cmd_triage(args: argparse.Namespace) -> int:
 
     triage = run.triage
     describe_culprit(triage, intel)
+    check_patch(triage, intel)
+    if triage.patch_applies is False:
+        log("triage: the suggested patch does not match the analysed commit; it is kept with the run, not posted")
     proposal = propose(triage, intel, issue, repo_labels)
     if gh is not None and triage.culprit is not None:
         triage.culprit.login = proposal.culprit_login = gh.commit_author_login(triage.culprit.commit)

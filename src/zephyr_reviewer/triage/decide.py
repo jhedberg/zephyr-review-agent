@@ -53,6 +53,13 @@ def describe_culprit(triage: Triage, intel: SourceIntel) -> None:
     k.releases = intel.head.releases_containing(k.commit)[:2]
 
 
+def check_patch(triage: Triage, intel: SourceIntel) -> None:
+    """Note whether the lines of the suggested patch match the analysed commit. One whose lines do not is
+    about code that is not there: it is kept with the run and not posted."""
+    if triage.patch:
+        triage.patch_applies = intel.head.patch_applies(triage.patch)
+
+
 def _known(label: str, known: dict[str, str] | None) -> str:
     """The label in the repository's own spelling; any label when the repository's list is not known."""
     if known is None:

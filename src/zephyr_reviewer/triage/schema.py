@@ -11,6 +11,7 @@ from typing import Any
 
 from ..review.agent import TerminalTool
 
+MAX_PATCH_CHARS = 6000  # "only when small": a longer one is not posted
 VERDICTS = ["confirmed", "plausible", "cannot_confirm", "not_a_bug", "needs_info"]
 LEVELS = ["high", "medium", "low"]
 PRIORITIES = ["high", "medium", "low"]
@@ -189,6 +190,7 @@ class Triage:
     questions: list[str] = field(default_factory=list)
     fix: str = ""
     patch: str = ""
+    patch_applies: bool | None = None  # to the analysed commit; None: not checked
     duplicates: list[tuple[int, str]] = field(default_factory=list)
     provisional: bool = False  # submitted when the budget ran out
 
@@ -315,11 +317,17 @@ def parse_triage(
             labels=[str(x).strip() for x in args.get("labels") or [] if isinstance(x, str) and x.strip()][:12],
             questions=questions[:6],
             fix=_text(fix.get("description"), 1500),
-            patch=str(fix.get("patch") or "").strip()[:6000],
+            patch=_whole(str(fix.get("patch") or "").strip(), MAX_PATCH_CHARS),
             duplicates=dups[:5],
         ),
         [],
     )
+
+
+def _whole(patch: str, limit: int) -> str:
+    """A patch as it was given, or nothing: one cut off at the limit is not the fix that was meant, and
+    the cut can leave a patch that still applies."""
+    return patch if len(patch) <= limit else ""
 
 
 def causes_terminal(exists: Callable[[str], bool]) -> TerminalTool:

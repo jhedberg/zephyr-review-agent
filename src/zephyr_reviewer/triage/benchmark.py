@@ -24,7 +24,7 @@ from ..mcp_server import build_server
 from ..review.github_api import GitHub
 from ..review.mcp_client import ToolBridge
 from ..review.openrouter import OpenRouter
-from .decide import LABEL_PREFIXES, commit_resolver, describe_culprit, propose
+from .decide import LABEL_PREFIXES, check_patch, commit_resolver, describe_culprit, propose
 from .issue import Issue, find_hints
 from .pipeline import run_triage
 
@@ -256,6 +256,7 @@ async def triage_entry(
     proposal = None
     if run.triage is not None:
         describe_culprit(run.triage, intel)
+        check_patch(run.triage, intel)
         proposal = propose(run.triage, intel, issue, None)
     record = {
         "issue": entry.number,
