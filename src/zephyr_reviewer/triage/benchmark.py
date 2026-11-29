@@ -159,6 +159,7 @@ def score(entry: Entry, record: dict[str, Any]) -> dict[str, Any]:
         "issue": entry.number,
         "completed": bool(t),
         "verdict": t.get("verdict") or "",
+        "cut_short": bool(t.get("provisional")),
         "located": located,
         "file_hit": located and path in entry.fix_files,
         "dir_hit": located and ("/" in path and path.rsplit("/", 1)[0] in dirs),
@@ -193,6 +194,7 @@ def report(scores: list[dict[str, Any]]) -> dict[str, Any]:
         "issues": len(scores),
         "completed": n,
         "verdicts": {v: sum(1 for s in done if s["verdict"] == v) for v in sorted({s["verdict"] for s in done})},
+        "cut_short_pct": share("cut_short"),
         "located_pct": share("located"),
         "file_hit_pct": share("file_hit"),
         "dir_hit_pct": share("dir_hit"),
@@ -214,6 +216,7 @@ def render(r: dict[str, Any]) -> str:
     return "\n".join(
         [
             f"issues: {r['issues']}, triaged: {r['completed']}, verdicts: {r['verdicts']}",
+            f"made to submit before the deciding model was done, which confirms nothing: {r['cut_short_pct']}%",
             f"cause located: {r['located_pct']}%; in a file the fix touched: {r['file_hit_pct']}% of all, "
             f"{r['file_hit_of_located_pct']}% of those located; in a directory the fix touched: {r['dir_hit_pct']}%",
             f"labels: {r['label_precision_pct']}% of those proposed were given, "
