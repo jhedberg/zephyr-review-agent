@@ -73,6 +73,14 @@ unreachable": reachability is hard to establish from a diff, and a wrong call bu
    and a conditional takes the essential type of its higher-ranked operand, so
    `u16 = cond ? u16_value : 0U;` complies. A finding that argues from integer promotion or the
    usual arithmetic conversions is not confirmed.
+12. **Requirements of a specification you cannot read.** No tool here reads the Bluetooth Core
+   Specification, an RFC, a datasheet or a reference manual, so what you remember one to require is
+   an assumption, however precise the section number. It counts as evidence only where the tree
+   states it: documentation, a test, or a comment that quotes the passage. A comment that says what
+   the code does or should do ("do not send errors outside of pairing") is the implementation's
+   choice, not the specification's rule; do not cite it as the specification. A finding whose
+   problem is that the code breaks such a requirement is `speculative`, with the requirement as its
+   stated assumption, unless the tree states it.
 
 ## Before you submit or confirm
 
