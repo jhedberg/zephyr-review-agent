@@ -46,6 +46,34 @@ SEARCH_ISSUES_TOOL = {
 }
 
 
+LOCATE_MAX_STEPS = 20
+CONFIRM_MAX_STEPS = 25
+
+
+def _add_budgets(p: argparse.ArgumentParser) -> None:
+    p.add_argument(
+        "--locate-max-steps",
+        type=int,
+        help=f"Step budget of each model that looks for causes (default: {LOCATE_MAX_STEPS})",
+    )
+    p.add_argument(
+        "--confirm-max-steps",
+        type=int,
+        help="Step budget of the model that decides; a run that reaches it confirms nothing "
+        f"(default: {CONFIRM_MAX_STEPS})",
+    )
+
+
+def _budget(option: int | None, name: str, default: int) -> int:
+    """The option, else the action's input, else the ZR_ variable, else the default: the first that is a
+    number above zero. An action passes on an input that was left empty, which sets nothing."""
+    for value in (option, os.environ.get("INPUT_" + name.upper()), os.environ.get("ZR_" + name.upper())):
+        text = str(value).strip() if value is not None else ""
+        if text.isdigit() and int(text) > 0:
+            return int(text)
+    return default
+
+
 def add_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("--repo", dest="repo_root", help="Path to the Zephyr checkout (default: cwd)")
     p.add_argument("--repository", help="GitHub owner/name (default: $GITHUB_REPOSITORY)")
@@ -57,6 +85,7 @@ def add_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("--provider", help="OpenRouter provider preferences as JSON")
     p.add_argument("--api-key", help="OpenRouter API key (default: $OPENROUTER_API_KEY)")
     p.add_argument("--github-token", help="GitHub token (default: $GITHUB_TOKEN)")
+    _add_budgets(p)
     p.add_argument(
         "--apply",
         help="What the run may do to the issue, comma-separated: comment, labels, priority, assign; all; "
@@ -113,8 +142,8 @@ def _settings(args: argparse.Namespace) -> tuple[ReviewConfig, dict[str, Any]]:
         "assign_to": opt("assign_to") or _env("triage_assign_to", "maintainer"),
         "output_dir": opt("output_dir") or _env("triage_output_dir", "triage-output"),
         "tag": _env("triage_tag", TAG),
-        "locate_max_steps": int(_env("triage_locate_max_steps", "20")),
-        "confirm_max_steps": int(_env("triage_confirm_max_steps", "25")),
+        "locate_max_steps": _budget(opt("locate_max_steps"), "triage_locate_max_steps", LOCATE_MAX_STEPS),
+        "confirm_max_steps": _budget(opt("confirm_max_steps"), "triage_confirm_max_steps", CONFIRM_MAX_STEPS),
     }
     return cfg, own
 
@@ -308,6 +337,7 @@ def add_benchmark_args(p: argparse.ArgumentParser) -> None:
     r.add_argument("--limit", type=int, default=0)
     r.add_argument("--offset", type=int, default=0)
     r.add_argument("--concurrency", type=int, default=2)
+    _add_budgets(r)
     r.add_argument("--model")
     r.add_argument("--draft-ensemble")
     r.add_argument("--provider")

@@ -54,6 +54,17 @@ inputs:
     description: "triage: where comment.md, triage.json and transcript.jsonl are written."
     required: false
     default: "triage-output"
+  triage_locate_max_steps:
+    description: "triage: step budget of each draft model that looks for candidate causes. Empty: 20."
+    required: false
+    default: ""
+  triage_confirm_max_steps:
+    description: >-
+      triage: step budget of the model that decides, traces the introducing commit and files the
+      issue. A run that reaches it is made to submit: its verdict is at most "likely", the comment
+      says that the analysis was limited, and no priority or assignee is set unattended. Empty: 25.
+    required: false
+    default: ""
   pr_number:
     description: "Pull request number. Defaults to the number in the triggering event."
     required: false
@@ -451,6 +462,8 @@ runs:
         INPUT_TRIAGE_ASSIGN_TO: ${{ inputs.triage_assign_to }}
         INPUT_TRIAGE_HEAD: ${{ inputs.triage_head }}
         INPUT_TRIAGE_OUTPUT_DIR: ${{ inputs.triage_output_dir }}
+        INPUT_TRIAGE_LOCATE_MAX_STEPS: ${{ inputs.triage_locate_max_steps }}
+        INPUT_TRIAGE_CONFIRM_MAX_STEPS: ${{ inputs.triage_confirm_max_steps }}
         INPUT_OPENROUTER_API_KEY: ${{ inputs.openrouter_api_key }}
         INPUT_GITHUB_TOKEN: ${{ inputs.github_token }}
         INPUT_PR_NUMBER: ${{ inputs.pr_number }}

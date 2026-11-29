@@ -653,6 +653,9 @@ How a run goes:
    run, so "confirmed" means confirmed by reading the code, and the comment says so. A verdict
    the model had to submit before it was done confirms nothing: it is reported as plausible, and
    the comment says the analysis was limited. Nothing posted speaks of steps, budgets or cost.
+   The step budgets are `--locate-max-steps` (20) and `--confirm-max-steps` (25), in the action
+   `triage_locate_max_steps` and `triage_confirm_max_steps`; the benchmark reports how many runs
+   were made to submit.
 4. **The commit.** For a located cause the model traces the lines with `blame`, `search_history`
    and `show_commit`, tools only a triage run is given. It names a commit only when that commit's
    patch creates the defect, with a confidence.
