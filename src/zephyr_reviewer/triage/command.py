@@ -344,7 +344,10 @@ def cmd_benchmark_run(args: argparse.Namespace) -> int:
             saved = Path(args.output_dir) / str(e.number) / "triage.json"
             if saved.exists():
                 scores.append(tb.score(e, json.loads(saved.read_text(encoding="utf-8"))))
-        print(tb.render(tb.report(scores)))
+        summary = tb.report(scores)
+        if args.repo:
+            tb.describe_differing(summary["culprit_differs"], args.repo)
+        print(tb.render(summary))
         return 0
     args.repo_root = args.repo
     cfg, own = _settings(args)
