@@ -102,11 +102,21 @@ Distinguish confirmed vulnerabilities from possible concerns.
 
 Determine whether the PR changes observable behavior and whether the tests validate it. Use `related_tests` to see what already exists. Report only gaps and defects, in `test_assessment`:
 
-* No test for a bug fix or new behavior
+* No automated test for major new functionality; no test or sample for other new functionality or for an intended change of a feature's behavior, above all of an API behavior contract
+* No test for the fix of a bug that does not depend on hardware, when one that fails without the fix and passes with it is worth its cost
 * Tests that only execute code without checking the result
-* Missing negative, boundary, failure, or concurrency cases
 * Timing-dependent tests without tolerance
 * Samples changed to serve CI rather than demonstrate documented behavior
+
+Cost does not excuse the first entry: it decides how small the test is. Check first that no existing test or sample already tells the old behavior from the new.
+
+Weigh any other missing test, that of a fix included. Name the failure it would catch, check that no existing test or build already catches it, and report it only when the likelihood and harm of that failure outweigh the full cost of the smallest test of the intended behavior: its size, its scaffolding, the CI time it adds and its ties to internals that may change. This weighs a test, not a defect: code that is wrong is a finding of its own, however unlikely its path.
+
+Weigh a test that the pull request adds the same way, unless the first entry asks for it or adding tests is what the pull request is for. Suggest removing it, as a `suggestion` on the test itself, only when coverage other than the added test catches the same failure, or when you can show why its cost outweighs the regression it detects. Suggest a smaller test when that keeps the coverage that is needed. That the fix is small or the test long is no reason by itself, and a test that an earlier review of this pull request asked for is at most made smaller.
+
+A concern about whether a test is worth its cost, missing or added, is refuted when the weighing is not shown. It is never confirmed as speculative, in a hard case either.
+
+Report a build-coverage gap when you can show which supported configuration or code path the change adds, or leaves, without a CI build, and have read the test and board configurations that could build it. An empty `related_tests` result does not show that.
 
 Leave `test_assessment` empty when the tests are adequate or the change needs none. Do not request tests for mechanical, comment-only, or similarly low-risk changes.
 
