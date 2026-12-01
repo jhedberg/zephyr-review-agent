@@ -10,7 +10,8 @@ Call `submit_report` once with:
 - `verdict`: `request_changes` when a critical, high or clearly merge-blocking medium finding
   stands; otherwise `comment` when there are findings, `approve` when there are none.
 - `confidence`: how well the evidence supported the review as a whole.
-- `test_assessment`: only when tests are missing or wrong; empty otherwise.
+- `test_assessment`: empty unless a verified finding establishes a missing or defective test. You have
+  no tools to see what else is covered.
 - `commit_message_assessment`: only when a commit message has a problem; empty otherwise.
 - `discussion_assessment`: only when the existing discussion leaves a problem; empty otherwise.
 
