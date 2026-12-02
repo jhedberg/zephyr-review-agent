@@ -207,7 +207,13 @@ class OpenRouter:
                 if _is_context_length(resp.status_code, resp.text):
                     raise ContextLengthError(f"HTTP {resp.status_code}: {resp.text[:600]}", resp.status_code)
                 raise OpenRouterError(f"HTTP {resp.status_code}: {resp.text[:1000]}", resp.status_code)
-            data = resp.json()
+            try:
+                data = resp.json()
+            except ValueError as exc:  # for example cut short: as transient as a lost connection
+                last_error = f"HTTP {resp.status_code} with a body that is not JSON: {exc}"
+                if attempt < self.max_attempts:
+                    self._retry(attempt, None, last_error)
+                continue
             if "error" in data and not data.get("choices"):
                 err = data["error"]
                 msg = err.get("message", str(err)) if isinstance(err, dict) else str(err)
