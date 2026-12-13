@@ -592,6 +592,8 @@ async def _run(
                 added_text=hunk_text(intel.diff_text),
                 specialists=specialists,
                 refuted=rereview.refuted if rereview else None,
+                # Without the summary comment nothing would say where such a finding went.
+                open_threads=discussion.open_threads() if discussion and cfg.post_comment else None,
                 specialist_max_steps=cfg.specialist_max_steps,
                 verify_max_steps=cfg.verify_max_steps,
                 hard_case_max_steps=cfg.hard_case_max_steps,

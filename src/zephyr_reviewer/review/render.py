@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import hashlib
+import html
 import re
 from collections.abc import Iterable
 from typing import Any
@@ -207,7 +208,8 @@ def render_comment(
     appear in full."""
     inline = [f for f in review.findings if f.inline] if exclude_inline else []
     on_file = [f for f in review.findings if f.on_file] if exclude_inline else []
-    listed = [f for f in review.findings if f not in inline and f not in on_file]
+    threaded = [f for f in review.findings if f.thread]
+    listed = [f for f in review.findings if f not in inline and f not in on_file and f not in threaded]
     out = [
         marker(tag),
         head_marker(tag, pr.head_sha),
@@ -255,6 +257,21 @@ def render_comment(
             idx += 1
             out.append(_finding_md(f, idx, repo, pr.head_sha, api_url))
         out.append("</details>\n")
+    if threaded:
+        out += [f"{len(threaded)} finding(s) state what an open review comment already states and are left to it:", ""]
+        # No "@": the reviewer is not notified of a comment that says what their own already says. The
+        # finding is there in full, folded: a wrong match loses nothing, and what the summary may say about
+        # the kind of defect goes by what is posted.
+        for f in threaded:
+            idx += 1
+            t = f.thread
+            place = f"{t.get('file')}:{t.get('line')}" if t.get("line") else str(t.get("file"))
+            who = f"comment by {html.escape(str(t.get('author')))}"
+            link = f'<a href="{html.escape(str(t["url"]))}">{who}</a>' if t.get("url") else who
+            head = f"<b>{f.severity}{', speculative' if f.speculative else ''}</b>: {html.escape(posted(f.title))}"
+            out.append(f"<details><summary>{head} ({link} at <code>{html.escape(place)}</code>)</summary>\n")
+            out.append(_finding_md(f, idx, repo, pr.head_sha, api_url))
+            out.append("</details>\n")
     if review.test_assessment:
         out += ["### Test gaps", "", posted(review.test_assessment), ""]
     if review.commit_message_assessment:

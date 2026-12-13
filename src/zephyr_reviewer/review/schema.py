@@ -225,6 +225,16 @@ class Finding:
     speculative: bool = False
     inline: bool = False  # anchored to a line GitHub will accept an inline comment on
     on_file: bool = False  # no such line, in a file the pull request changes: a comment on the file can carry it
+    # A reviewer's open inline thread that states this problem (label, author, file, line, url). The finding
+    # is one like any other, but gets no comment of its own: the summary has it, with a link to the thread.
+    thread: dict[str, Any] = field(default_factory=dict)
+
+    def leave_to(self, thread: dict[str, Any]) -> None:
+        """Mark the finding as stated by a reviewer's open thread. It keeps its severity and its place in the
+        count and the verdict, and loses the comment of its own."""
+        self.thread = dict(thread)
+        self.inline = self.on_file = False
+
     notes: list[str] = field(default_factory=list)
 
 
