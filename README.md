@@ -222,6 +222,8 @@ for automation.
    (`review_map.json` records them as `skipped`).
 5. **Report**, without tools: summary, verdict and the issue-only assessments; the findings are
    fixed, and the verdict is forced to `request_changes` when a high or critical finding stands.
+   Without a finding the summary is a fixed text ("No issues found."): what a model says of a
+   change in which it found nothing is an opinion that no stage checked.
 
 Findings whose trigger path rests on an unverified assumption carry `speculative: true` and are
 capped at medium severity, reported rather than buried. Verification of genuinely borderline

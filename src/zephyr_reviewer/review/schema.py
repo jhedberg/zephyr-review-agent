@@ -278,10 +278,14 @@ class Review:
         return "none"
 
     def agree_with_findings(self) -> None:
-        """Keep the verdict and the summary from saying that there is nothing when there is a finding. An
-        approval is posted as "No findings reported", so with a finding, whatever its severity, it is a
-        comment; and a summary that says all is clear gives way to one that points at the findings."""
+        """Keep the verdict and the summary to what the findings say. An approval is posted as "No findings
+        reported", so with a finding, whatever its severity, it is a comment; and a summary that says all is
+        clear gives way to one that points at the findings. Without a finding there is nothing for a summary
+        to sum up: what a model writes there is its opinion of the change, usually that it is correct, which no
+        stage has checked. It gives way to a fixed text."""
         if not self.findings:
+            noted = self.test_assessment or self.commit_message_assessment or self.discussion_assessment
+            self.summary = NO_FINDINGS_IN_CHANGE if noted else NO_ISSUES
             return
         if self.verdict == "approve":
             self.verdict = "comment"
@@ -338,6 +342,9 @@ def _issues_only(text: Any, max_clear_len: int = 240) -> str:
 
 
 SEE_FINDINGS = "Automated review completed; see findings."
+NO_ISSUES = "No issues found."
+# With a remark on the tests, the commit messages or the discussion, which is posted below the summary.
+NO_FINDINGS_IN_CHANGE = "No findings in the change itself."
 
 
 def says_all_clear(text: str) -> bool:

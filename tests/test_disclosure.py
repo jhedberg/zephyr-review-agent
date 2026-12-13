@@ -72,8 +72,9 @@ def test_the_summary_and_the_assessments_are_kept_to_what_the_pull_request_state
     finding = {**GOOD_REVIEW["findings"][0], "title": "Out-of-bounds write past the end of buf", "problem": "p"}
     r = review(summary="The new copy can overflow buf. It also fixes a use-after-free.", findings=[finding])
     assert keep_assessment_neutral(r, NEUTRAL) == 1 and r.summary == "The new copy can overflow buf."
+    # Without findings the summary is a fixed text before it gets here: nothing in it to withhold.
     r = review(summary="Prevents an out-of-bounds write.", findings=[])
-    assert keep_assessment_neutral(r, NEUTRAL) == 1 and r.summary == "No issues found."
+    assert keep_assessment_neutral(r, NEUTRAL) == 0 and r.summary == "No findings in the change itself."
     r = review()
     assert keep_assessment_neutral(r, NEUTRAL, logged.append) == 0 and r.summary == GOOD_REVIEW["summary"]
     assert len(logged) == 1

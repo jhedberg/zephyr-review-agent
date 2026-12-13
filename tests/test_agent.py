@@ -481,7 +481,8 @@ def test_a_parsed_review_with_a_finding_is_not_an_approval_and_not_all_clear():
     assert review.verdict == "request_changes"
     # Without findings an approval that says all is clear is what it is.
     review, _ = parse_review(
-        {**GOOD_REVIEW, "verdict": "approve", "summary": "No issues found.", "findings": []}, lines
+        {**GOOD_REVIEW, "verdict": "approve", "summary": "No issues found.", "findings": [], "test_assessment": ""},
+        lines,
     )
     assert review.verdict == "approve" and review.summary == "No issues found."
     assert says_all_clear("No defects or regressions identified.") is False  # not one of the known phrasings
