@@ -4,9 +4,10 @@
 """Inline comments this tool posted on an earlier head, re-checked when the pull request moves.
 
 Each open one enters the new run as a claim to verify, like a finding supplied from a file. A claim
-the run refutes does not apply at the new head, because the code was fixed or because the comment was
-wrong all along: its thread gets a short reply and is resolved. A confirmed one keeps its thread, and
-the new finding that confirms it is not posted a second time.
+the run refutes is closed at the new head, because the code was fixed, because the comment was wrong
+all along, or because its problem is not this pull request's: its thread gets a short reply, headed
+"Fixed since review" when the run found the fix and "Withdrawn" otherwise, and is resolved. A confirmed one keeps
+its thread, and the new finding that confirms it is not posted a second time.
 
 What people wrote in a thread travels with the claim: the author explaining why the code is as it
 is, or a reviewer disputing the comment. It is data for the re-check, which may find the reply
@@ -28,7 +29,17 @@ from typing import Any
 from .discussion import sanitize
 from .external import EARLIER_REVIEW, MAX_CLAIMS, Claim
 from .github_api import GitHub, GitHubError
-from .render import ADVISORY_SHORT, _sentence, finding_key, finding_text, inline_marker, normalize_title, posted
+from .render import (
+    ADVISORY_SHORT,
+    STILL_OPEN,
+    _sentence,
+    finding_key,
+    finding_text,
+    inline_marker,
+    normalize_title,
+    posted,
+    recheck_label,
+)
 from .schema import Finding, Review
 
 MAX_REPLIES = 5  # per thread, the latest ones
@@ -77,7 +88,7 @@ class OpenFinding:
     recommendation: str = ""
     outdated: bool = False
     url: str = ""
-    answered: str = ""  # head at which an earlier run already replied that it does not apply
+    answered: str = ""  # head at which an earlier run already replied that it refuted the comment
     replies: list[Reply] = field(default_factory=list)
     unanswered: bool = False  # a person replied after our last message in the thread
 
@@ -253,8 +264,8 @@ def dismissed_findings(
     gh: GitHub, number: int, tag: str, pr_author: str = "", trust: TrustFn | None = None
 ) -> list[Dismissed]:
     """This tool's inline comments a person set aside: the thread was resolved by someone other than this
-    tool (a thread this tool closed as not applying is not a dismissal), or the comment got a thumbs
-    down while its thread is open. Oldest first, each with what people replied."""
+    tool (a thread this tool closed itself after refuting its comment is not a dismissal), or the
+    comment got a thumbs down while its thread is open. Oldest first, each with what people replied."""
     ours = f"<!-- {tag}:"
     scan = _scan(gh, number, tag)
     out: list[Dismissed] = []
@@ -513,11 +524,12 @@ def outcome_lines(review: Review, claims: list[Claim]) -> list[str]:
         what = f"{v.id} ({c.location} {c.title[:70]})"
         reason = " ".join((v.reason or "").split())[:160]
         if v.verdict == "refuted":
-            out.append(f"{what}: does not apply, thread answered and resolved" + (f": {reason}" if reason else ""))
+            how = f" ({v.settled})" if v.settled else ""
+            out.append(f"{what}: refuted{how}, thread answered and resolved" + (f": {reason}" if reason else ""))
         elif v.verdict == "confirmed" and c.extra.get("unanswered"):
-            out.append(f"{what}: still applies, the reply in its thread is answered, thread left open")
+            out.append(f"{what}: confirmed, the reply in its thread is answered, thread left open")
         elif v.verdict == "confirmed":
-            out.append(f"{what}: still applies, thread left open")
+            out.append(f"{what}: confirmed, thread left open")
         else:
             out.append(f"{what}: undecided, thread left open" + (f": {reason}" if reason else ""))
     return out
@@ -571,19 +583,21 @@ def reply_text(reason: str) -> str:
     return _sentence(out)
 
 
-def reply_body(tag: str, head_sha: str, reason: str, *, still: bool = False) -> str:
+def reply_body(tag: str, head_sha: str, reason: str, *, still: bool = False, settled: str = "") -> str:
     """The reply in the form of the comment it answers: a bold line with its badge, then the text. It closes
-    the thread ("Does not apply"), or answers a person in a thread that stays open ("Still applies").
+    the thread, or answers a person in a thread that stays open ("Still open").
 
-    The closing label says what the re-check established and no more. A refuted comment may have been fixed
-    by the push or may never have held, and the run cannot tell the two apart: the code the comment is about
-    need not be the code that changed. "No longer applies" claimed a fix for both, also under a reply that
-    explained why the comment had been wrong from the start. The sentence after the label says what settles
-    it."""
+    The closing label says what the re-check established and no more. "Fixed since review" is for one whose
+    problem a change fixed, which ``settled`` says when the verification found that change. Any other
+    refuted comment is "Withdrawn": it was mistaken, or its problem is real but not this pull request's, or
+    what fixed it was not found, and the label claims none of these. "No longer applies" claimed a fix for
+    all of them, also under a reply that explained why the comment had been wrong from the start, and no
+    label says "applies" at all: of a code change that reads as whether a patch applies to the tree. The
+    sentence after the label says what settles it."""
     if still:
-        lines = [replied_marker(tag, head_sha), f"**Still applies** · at {head_sha[:12]}"]
+        lines = [replied_marker(tag, head_sha), f"**{STILL_OPEN}** · at {head_sha[:12]}"]
     else:
-        lines = [answered_marker(tag, head_sha), f"**Does not apply** · at {head_sha[:12]}"]
+        lines = [answered_marker(tag, head_sha), f"**{recheck_label(settled)}** · at {head_sha[:12]}"]
     text = reply_text(reason)
     if text:
         lines += ["", text]
@@ -634,13 +648,13 @@ def resolve_addressed(
             continue
         answered += 1
     if answered:
-        log(
-            f"answered {answered} reply(ies) in the thread(s) of earlier comment(s) that still apply at {head_sha[:12]}"
-        )
+        log(f"answered {answered} reply(ies) in the thread(s) of earlier comment(s) confirmed at {head_sha[:12]}")
+    settled = {v.id: v.settled for v in review.external_claims}
     for c, reason in pending_resolutions(review, claims):
         reason = reply_text(reason)
+        body = reply_body(tag, head_sha, reason, settled=settled.get(c.id, ""))
         try:
-            gh.reply_to_review_comment(number, int(c.extra["comment_id"]), reply_body(tag, head_sha, reason))
+            gh.reply_to_review_comment(number, int(c.extra["comment_id"]), body)
         except GitHubError as exc:
             log(f"::warning::could not reply to the thread of {c.id} ({c.location} {c.title}): {exc}")
             continue
@@ -651,7 +665,7 @@ def resolve_addressed(
         done.append({"id": c.id, "file": c.file, "line": c.line, "title": c.title, "reason": reason, "url": url})
     if done:
         log(
-            f"resolved {len(done)} earlier inline comment(s) that do not apply at {head_sha[:12]}: "
+            f"resolved {len(done)} earlier inline comment(s) refuted at {head_sha[:12]}: "
             + "; ".join(f"{d['id']} {d['file']}:{d['line']} {d['title'][:60]}" for d in done)
         )
     if failed:

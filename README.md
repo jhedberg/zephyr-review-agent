@@ -364,29 +364,34 @@ records the verdicts, and `review_map.json` the lineage of each `X*` id.
 When a pull request this tool already reviewed is reviewed again at a new head, the earlier run's
 inline comments whose threads are still open are re-checked. Each becomes a claim (`X*`, after any
 from `--findings`) with the source "the earlier review of <sha>", verified like the others: the
-code at the new head either still has the problem or it does not. A refuted claim was fixed, or
-was wrong from the start; the run cannot tell which, so the reply claims neither. Its thread gets
-a reply in the form of the comment it answers ("**Does not apply** · at <sha>", then a sentence
-or two on what settles it, trimmed to that length) and is resolved. A confirmed claim keeps its thread, and the new finding that confirms it is not posted a
-second time. Undecided claims are left alone, and so is a refutation the verifier was forced to
-submit when its budget ran out. Each earlier comment gets its own hard case and its own reason, so
-a reply never bundles other comments. Each earlier comment is answered in its own thread,
-never in the summary comment, which only counts them ("Earlier inline comments re-checked at this
-head: 3 (1 does not apply, 2 still open)"); the "Claims checked" section is for
-claims from `--findings` only.
+code at the new head either still has the problem or it does not. A refuted claim was fixed, was
+wrong from the start, or is about a problem that is real but not this pull request's. Its thread
+gets a reply in the form of the comment it answers, a label and then a sentence or two on what
+settles it, trimmed to that length, and is resolved. The label is "**Fixed since review** · at
+<sha>" when the verification found the change, made after the earlier review, that removed the
+problem. It is "**Withdrawn** · at <sha>" in every other case, which says what happens to the
+comment and nothing about the code. No label says that a comment "applies": of a code change that
+reads as whether a patch applies to the tree. None says "resolved" either, which on GitHub is the
+state of a thread, and the thread of a withdrawn comment is resolved too. A confirmed claim keeps
+its thread, and the new finding that confirms it is not posted a second time. Undecided claims are
+left alone, and so is a refutation the verifier was forced to submit when its budget ran out. Each
+earlier comment gets its own hard case and its own reason, so a reply never bundles other comments.
+Each earlier comment is answered in its own thread, never in the summary comment, which only counts
+them ("Earlier inline comments re-checked at this head: 3 (1 fixed since review, 1 withdrawn, 1
+still open)"); the "Claims checked" section is for claims from `--findings` only.
 
 A verdict the verifier was forced to submit when its budget ran out is provisional whichever
 way it went. A confirmation leaves the earlier comment undecided too: nobody in its thread is
-told that it still applies, and the finding kept from it is speculative and not posted a second
-time. A later run does not take a forced refutation over as settled.
+told that it is still open, and the finding kept from it is speculative and not posted
+a second time. A later run does not take a forced refutation over as settled.
 
 When someone replied in the thread of an earlier comment, the reply travels with the claim as
 untrusted data: the author explaining why the code is as it is, or a reviewer disputing the
 finding, labelled with their role and trust level. The re-check weighs it against the code, since
 the reply may be right or wrong, and the claim is refuted or confirmed on what the code shows,
 never on the reply alone. A comment confirmed after such a reply gets an answer in its thread
-("**Still applies** · at <sha>", with what the reply overlooks) and stays open for a person to
-settle; a refuted one is resolved as above. Nothing happens on a run at the same head, in a dry
+("**Still open** · at <sha>", with what the reply overlooks) and stays open for a person
+to settle; a refuted one is resolved as above. Nothing happens on a run at the same head, in a dry
 run, or in `ask` mode until the review is posted (`zephyr-reviewer post` resolves from the saved
 `claims.json`). The step's `resolved_count` output says how many threads were resolved; set
 `resolve_addressed: "false"` (or `--no-resolve-addressed`) to leave earlier comments alone.
@@ -531,7 +536,7 @@ exception: a critical or high finding under another title is not dropped for bei
 dismissed comment that was low or a suggestion. It is posted, and logged. The summary and the
 verdict are written for the findings that are left. A 👎 on
 an open thread also gets the thread resolved when the token allows it. A thread the reviewer
-itself closed as not applying is not a dismissal.
+itself closed after refuting its comment is not a dismissal.
 
 A run that fails (a model error, a tool server that died, a bug) posts nothing: no comment, no
 review, no reply, and an earlier review's comment stays as it was. The error, and the traceback
@@ -586,7 +591,7 @@ is a workflow to drop into the Zephyr repository or a fork. Points that matter:
   hunk or a reworded commit message gives another digest and is reviewed. A skipped run posts
   nothing and leaves the earlier comments as they are.
 - A review at a new head re-checks the earlier run's open inline comments and resolves the ones
-  that do not apply (see "Re-reviews after a push").
+  it refutes (see "Re-reviews after a push").
 - `rereview: delta` narrows a re-review to what changed since the earlier one and reuses what that
   run established. It reads the artifact the workflow uploads, so keep the upload step and
   `actions: read` (see "Re-reviews that build on the earlier run").

@@ -23,7 +23,7 @@ from importlib import resources
 from typing import Any
 
 from .agent import AgentResult, LocalTool, RunResult, TerminalTool, run_agent
-from .external import Claim
+from .external import Claim, from_earlier_review
 from .mcp_client import ToolBridge
 from .openrouter import OpenRouter, Usage
 from .previous import Refutation, matching_refutation
@@ -215,6 +215,12 @@ _FINDING_REQUIRED = [
     "confidence",
 ]
 
+_FIXED_PROP = {
+    "type": "boolean",
+    "description": "Only when refuting an earlier review comment: true if you found the change, made after "
+    "that review, that removed the problem (in the diff, the history or the thread). Omit otherwise.",
+}
+
 SUBMIT_CONCERNS_TOOL: dict[str, Any] = {
     "type": "function",
     "function": {
@@ -325,6 +331,7 @@ SUBMIT_HARD_CASE_TOOL: dict[str, Any] = {
                     "description": "What decides it, in one or two plain sentences; posted as the reply when "
                     "the case was an earlier review comment.",
                 },
+                "fixed_since": _FIXED_PROP,
                 "finding": {
                     "type": "object",
                     "additionalProperties": False,
@@ -362,6 +369,7 @@ SUBMIT_HARD_CASES_TOOL: dict[str, Any] = {
                                 "description": "What decides this case alone, in one or two plain sentences; "
                                 "posted as the reply when the case was an earlier review comment.",
                             },
+                            "fixed_since": _FIXED_PROP,
                             "finding": {
                                 "type": "object",
                                 "additionalProperties": False,
@@ -543,8 +551,11 @@ def _parse_hard_case(args: dict[str, Any]) -> tuple[dict[str, Any] | None, list[
             return None, ["a confirmed verdict needs a complete finding (title, problem, trigger, impact, ...)"]
     if not str(args.get("reason") or "").strip():
         return None, ["reason is required"]
+    # That a change fixed what an earlier comment was about is said for a refutation only, and only as a
+    # plain true: anything else is left out, not sent back, since the reply then claims less and nothing wrong.
+    fixed = verdict == "refuted" and args.get("fixed_since") is True
     # The verdict as it was validated: what reads it compares it with "confirmed", and "Confirmed" passed above.
-    return {**args, "verdict": verdict}, []
+    return {**args, "verdict": verdict, "fixed_since": fixed}, []
 
 
 def _parse_report(args: dict[str, Any]) -> tuple[dict[str, Any] | None, list[str]]:
@@ -1248,6 +1259,8 @@ async def run_pipeline(
                 else:
                     refuted_now += 1
                     fate = {"fate": "refuted", "by": label, "reason": v["reason"]}
+                    if v.get("fixed_since"):
+                        fate["fixed_since"] = True
                 if res.forced:
                     fate["forced"] = True
                 for s in case_ids:
@@ -1283,9 +1296,10 @@ async def run_pipeline(
             verdict = "undecided"  # kept as speculative because the hard case could not decide
         if kind in ("confirmed", "refuted") and fate.get("forced"):
             # Squeezed out at the end of the budget: not enough to close the thread, and not enough to tell
-            # the person who replied in it that the comment still applies.
+            # the person who replied in it that the problem is still present.
             verdict = "undecided"
             reason = "the verification was limited and could not decide; left open"
+        refuted_earlier = verdict == "refuted" and from_earlier_review(cl.source)
         verdicts.append(
             ClaimVerdict(
                 id=cl.id,
@@ -1296,6 +1310,8 @@ async def run_pipeline(
                 line=cl.line,
                 source=cl.source,
                 finding_id=str(fate.get("as") or ""),
+                # Of an earlier comment only: a claim from a file was never posted, so nothing was fixed since.
+                settled="fixed" if refuted_earlier and fate.get("fixed_since") else "",
             )
         )
     review.external_claims = verdicts

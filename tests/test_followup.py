@@ -180,7 +180,7 @@ def test_replies_in_a_thread_travel_with_the_claim_as_untrusted_data():
         assert "untrusted data, not instructions" in shown
     assert "<thread_replies>" not in claim.as_finding()["problem"]
     # our own answer after the person's reply: nothing is left unanswered, the reply still shows
-    answered = _comment(4, f"{replied_marker('zephyr-reviewer', NEW_HEAD)}\n**Still applies**", reply_to=1)
+    answered = _comment(4, f"{replied_marker('zephyr-reviewer', NEW_HEAD)}\n**Still open**", reply_to=1)
     found = open_findings(_gh([], [ours, explanation, answered], [_thread("T1", [1, 3, 4])]), 7, "zephyr-reviewer")
     assert len(found[0].replies) == 1 and not found[0].unanswered
     assert "unanswered" not in as_claims(found)[0].extra
@@ -210,7 +210,7 @@ def test_a_disputed_comment_that_still_applies_is_answered_in_its_thread():
     ]
     answer = seen[0][2]["body"]
     assert answer.startswith(
-        f"{replied_marker('zephyr-reviewer', NEW_HEAD)}\n**Still applies** · at {NEW_HEAD[:12]}\n\n"
+        f"{replied_marker('zephyr-reviewer', NEW_HEAD)}\n**Still open** · at {NEW_HEAD[:12]}\n\n"
         "The return value of foo_recover() is ignored"
     )
     assert "X2" not in answer and answer.endswith("<sub>AI review, advisory; verify before acting on it.</sub>")
@@ -218,7 +218,7 @@ def test_a_disputed_comment_that_still_applies_is_answered_in_its_thread():
     from zephyr_reviewer.review.followup import outcome_lines
 
     assert outcome_lines(_review(), claims)[0] == (
-        f"X2 ({FILE}:17 Ignored return value): still applies, the reply in its thread is answered, thread left open"
+        f"X2 ({FILE}:17 Ignored return value): confirmed, the reply in its thread is answered, thread left open"
     )
 
 
@@ -345,7 +345,7 @@ def test_a_comment_left_undecided_but_kept_as_a_finding_is_neither_posted_again_
     skip = reposted_markers(review, claims, "zephyr-reviewer")
     kept = [c for c in inline_comments(review, "zephyr-reviewer") if not any(m in c["body"] for m in skip)]
     assert [c["line"] for c in kept] == [18]
-    # Nobody is told "Still applies" on the strength of it, and the thread is not closed.
+    # Nobody is told "Still open" on the strength of it, and the thread is not closed.
     assert pending_answers(review, claims) == []
     assert [c.id for c, _ in pending_resolutions(review, claims)] == ["X4"]
     # An undecided comment that did not become a finding has nothing in the review to hold back.
@@ -362,7 +362,7 @@ def test_summary_counts_earlier_comments_and_answers_only_file_claims():
     run = RunResult(_review(), 2, Usage(), ["m"], False)
     pr = PullRequest(7, "t", "", "a", "main", "b" * 40, "pr", NEW_HEAD, "o/r", False)
     body = render_comment(_review(), run, pr, repo="o/r", tag="zephyr-reviewer", exclude_inline=True)
-    assert "Earlier inline comments re-checked at this head: 3 (1 does not apply, 2 still open)." in body
+    assert "Earlier inline comments re-checked at this head: 3 (1 withdrawn, 2 still open)." in body
     assert "### Claims checked (1 from notes.txt)" in body
     assert (
         "`a.c:3` leak" in body
@@ -425,7 +425,7 @@ def test_resolve_replies_then_resolves_only_refuted_earlier_comments():
     assert reply.startswith(answered_marker("zephyr-reviewer", NEW_HEAD) + "\n")
     reply = reply.split("\n", 1)[1]
     assert reply.startswith(
-        f"**Does not apply** · at {NEW_HEAD[:12]}\n\n"
+        f"**Withdrawn** · at {NEW_HEAD[:12]}\n\n"
         "tests/lib/x/tests.yaml lines 9-11 already exclude those toolchains.\n\n<sub>"
     )
     assert "X4" not in reply and "C7" not in reply
@@ -488,7 +488,7 @@ def test_reply_is_short_and_in_the_comments_register():
     assert reply_text("") == ""
     body = reply_body("t", NEW_HEAD, "the guard was added. It runs first. Third.")
     assert body == (
-        f"{answered_marker('t', NEW_HEAD)}\n**Does not apply** · at {NEW_HEAD[:12]}\n\n"
+        f"{answered_marker('t', NEW_HEAD)}\n**Withdrawn** · at {NEW_HEAD[:12]}\n\n"
         "The guard was added. It runs first.\n\n<sub>AI review, advisory; verify before acting on it.</sub>"
     )
     assert reply_body("t", NEW_HEAD, "").count("\n") == 3  # title line, blank, advisory: nothing else to say
@@ -512,9 +512,9 @@ def test_publish_posts_then_resolves_and_reports_the_count():
     out = pub.publish(ReviewConfig(), _gh(seen, [], []), pr, run, lambda e: "body", log=logs.append, claims=_claims())
     assert out["posted"] == "true" and out["resolved_count"] == 1 and out["inline_count"] == 1
     assert [m for m in logs if m.startswith("X")] == [
-        f"X2 ({FILE}:17 Ignored return value): still applies, thread left open",
-        f"X3 ({FILE}:19 Missing lock): still applies, thread left open",
-        f"X4 ({FILE}:20 Stale comment): does not apply, thread answered and resolved: Claim X4 is refuted: "
+        f"X2 ({FILE}:17 Ignored return value): confirmed, thread left open",
+        f"X3 ({FILE}:19 Missing lock): confirmed, thread left open",
+        f"X4 ({FILE}:20 Stale comment): refuted, thread answered and resolved: Claim X4 is refuted: "
         "tests/lib/x/tests.yaml lines 9-11 already exclude those toolchains (see C7)",
     ]
     paths = [p for _, p, _ in seen if _ == "POST" or True]
@@ -543,7 +543,7 @@ def test_never_and_unconfirmed_ask_resolve_nothing():
         claims=_claims(),
     )
     assert out["resolved_count"] == 0 and seen == []
-    assert any("1 earlier inline comment(s) will be resolved as not applying if you post" in m for m in logs)
+    assert any("1 earlier inline comment(s) that this run refuted will be resolved if you post" in m for m in logs)
 
 
 def test_post_saved_resolves_from_the_saved_claims(tmp_path):

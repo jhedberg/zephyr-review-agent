@@ -240,6 +240,10 @@ class ClaimVerdict:
     line: int = 0
     source: str = ""
     finding_id: str = ""  # the verified finding it became, when confirmed in the specialist pipeline
+    # "fixed" for a refuted comment of an earlier review when the verification found the change, made since
+    # that review, that removed the problem. Empty for every other way a comment is refuted: it was mistaken,
+    # the problem is real but not this pull request's, or the verification did not find what changed.
+    settled: str = ""
 
 
 @dataclass

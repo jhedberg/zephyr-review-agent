@@ -531,15 +531,32 @@ def lost_passes_line(run: RunResult) -> str:
     return f"{lost} of {planned} planned review passes returned no result."
 
 
+# What a re-check found about an earlier comment, as the reply in its thread and the summary name it. A
+# refuted comment is "fixed since review" when the verification found the change that did it. Otherwise
+# it is "withdrawn", which says what happens to the comment and nothing about the code: the comment was
+# mistaken, or its problem is real but not this pull request's, or what fixed it was not found. No label
+# says "applies": of a code change that reads as whether a patch applies to the tree. None says "resolved"
+# either: that is the state of a thread on GitHub, and the thread of a withdrawn comment is resolved too.
+FIXED, WITHDRAWN, STILL_OPEN = "Fixed since review", "Withdrawn", "Still open"
+
+
+def recheck_label(settled: str) -> str:
+    return FIXED if settled == "fixed" else WITHDRAWN
+
+
+def _refuted_parts(verdicts: list[ClaimVerdict]) -> list[str]:
+    """The refuted ones of ``verdicts`` counted under their labels."""
+    labels = [recheck_label(c.settled) for c in verdicts if c.verdict == "refuted"]
+    return [f"{labels.count(label)} {label.lower()}" for label in (FIXED, WITHDRAWN) if label in labels]
+
+
 def earlier_comments_line(earlier: list[ClaimVerdict]) -> str:
     """One line on the earlier run's inline comments that were re-checked: each is answered in its own
-    thread (a reply and resolution when it does not apply), so the summary only counts them. The summary
+    thread (a reply and resolution when its problem is not present), so the summary only counts them. The summary
     is posted before the threads are resolved, which the token may not be allowed to do, so it says what
     was found, not what was done to the thread."""
     tally = {v: sum(1 for c in earlier if c.verdict == v) for v in ("refuted", "confirmed", "undecided")}
-    parts = []
-    if tally["refuted"]:
-        parts.append(f"{tally['refuted']} {'does' if tally['refuted'] == 1 else 'do'} not apply")
+    parts = _refuted_parts(earlier)
     if tally["confirmed"]:
         parts.append(f"{tally['confirmed']} still open")
     if tally["undecided"]:
@@ -553,9 +570,8 @@ def earlier_summary_line(carried: list[ClaimVerdict]) -> str:
     tally = {v: sum(1 for c in carried if c.verdict == v) for v in ("refuted", "confirmed", "undecided")}
     parts = []
     if tally["confirmed"]:
-        parts.append(f"{tally['confirmed']} still apply and are among the findings of this review")
-    if tally["refuted"]:
-        parts.append(f"{tally['refuted']} {'does' if tally['refuted'] == 1 else 'do'} not apply")
+        parts.append(f"{tally['confirmed']} still open and among the findings of this review")
+    parts += _refuted_parts(carried)
     if tally["undecided"]:
         parts.append(f"{tally['undecided']} undecided")
     return f"Earlier findings from the summary re-checked at this head: {len(carried)} ({', '.join(parts)})."
