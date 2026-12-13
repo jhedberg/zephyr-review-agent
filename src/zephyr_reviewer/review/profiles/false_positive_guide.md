@@ -60,7 +60,8 @@ unreachable": reachability is hard to establish from a diff, and a wrong call bu
    exist (`find_references`).
 7. **Pre-existing problems.** A defect on lines the change did not introduce or materially alter
    is not this pull request's finding, even if you noticed it while reading. Mention it, if at
-   all, as pre-existing in `dismissed` or in the summary; do not anchor it to the diff.
+   all, as pre-existing in the summary; do not anchor it to the diff. A specialist's concern
+   about one is refuted by its hard case, not placed in `dismissed`.
 8. **Claims in the commit message.** Treat the author's description as a claim to be checked, not
    as evidence. "This is safe because the lock is held" must be confirmed in the code. Conversely,
    a claim you cannot disprove is not a finding either.

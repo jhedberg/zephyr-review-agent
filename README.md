@@ -420,7 +420,8 @@ run has not already established.
 - **Earlier refutations.** A candidate the earlier run investigated and refuted is listed in the
   opening with the reason. Where its file's patch is unchanged, a specialist concern that restates
   it (same file, same or contained title) keeps the verdict and is not verified again. Where the
-  file changed, the verification stage decides whether the reason still holds. Refutations are
+  file changed, the concern is checked again, by a hard case that asks whether the reason still
+  holds. Refutations are
   carried from record to record, so the third run knows what the first one settled.
 - **When the run is not narrowed.** If more than 60% of the changed lines are new since the earlier
   review, the run is a full one that still reuses the refutations. A pull request carrying a label
