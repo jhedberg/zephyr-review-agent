@@ -1031,6 +1031,10 @@ async def run_pipeline(
     by_d = {d.id: d for d in dismissals}
     fates: dict[str, dict[str, Any]] = dict(reused_fates)
     final: list[dict[str, Any]] = []
+    # What ran after the verification and returned nothing, usually because the model request failed. The
+    # review is posted all the same, with what the stages before it established, so the comment has to say
+    # what is missing from it: a reader cannot tell a hard case that was not decided from one that was.
+    unanswered = {"hard_cases": 0, "hard_cases_run": 0, "report": False}
     refuted_now = 0
 
     # 2. Verification with full accounting; the guides apply here, not in the specialists.
@@ -1201,6 +1205,7 @@ async def run_pipeline(
             return batch, res
 
         decisions = await asyncio.gather(*(decide(b) for b in batches)) if batches else []
+        unanswered["hard_cases_run"] = sum(len(b) for b in batches)
         for batch, res in decisions:
             usages.append(res.usage)
             models += [m for m in res.models_used if m not in models]
@@ -1209,6 +1214,7 @@ async def run_pipeline(
             if res.output is None:
                 # Undecided: keep the concern, as speculative, rather than lose it.
                 errors.append(f"hard case {label} undecided: {'; '.join(res.errors)}")
+                unanswered["hard_cases"] += len(batch)
                 for h in batch:
                     src = next((by_c[s] for s in h.source_ids if s in by_c), None)
                     if src is not None:
@@ -1332,6 +1338,7 @@ async def run_pipeline(
         review.discussion_assessment = _issues_only(o.get("discussion_assessment"))
     else:
         errors.append(f"report stage did not submit: {'; '.join(rres.errors)}")
+        unanswered["report"] = True
         review.summary = "Automated review completed; see findings." if review.findings else "No issues found."
     # The verdict must agree with the findings whatever the report said.
     worst = review.highest_severity()
@@ -1349,6 +1356,7 @@ async def run_pipeline(
         "specialists": stages,
         "drafters": drafters,
         "passes": passes,
+        "unanswered": unanswered,
         "concerns": [
             {
                 "id": c.id,

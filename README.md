@@ -548,6 +548,12 @@ there were ("3 of 6 planned review passes returned no result."), and the review'
 at most medium, as it is whenever a finding is speculative. When every pass returns nothing and
 there is no earlier comment to re-check, there is no review, and nothing is posted.
 
+The stages after the verification do not fail the run either when they return nothing. A hard
+case without an answer leaves its concern as a speculative finding and its claim undecided, and
+a report without an answer leaves a fixed text as the summary. The summary says both ("2 of 5
+closer checks of a contested point returned no result.", "The closing stage of this review
+returned no result"), so that the review is not taken for more complete than it is.
+
 ### Issues only
 
 The review reports problems and nothing else. The summary states the result and the key issue

@@ -227,6 +227,8 @@ def render_comment(
     lost = lost_passes_line(run)
     if lost:
         out += [lost, ""]
+    for line in unanswered_lines(run):
+        out += [line, ""]
     for group, where in ((inline, "inline comments on the changed lines"), (on_file, "comments on their file")):
         if group:
             counts = ", ".join(
@@ -515,6 +517,29 @@ def refuted_candidates(run: RunResult) -> list[tuple[str, str, str]]:
     for c in rm.get("concerns", []):
         if c.get("fate") == "refuted":
             out.append((str(c.get("title") or ""), str(c.get("stage") or ""), str(c.get("reason") or "").strip()))
+    return out
+
+
+def unanswered_lines(run: RunResult) -> list[str]:
+    """What the run asked of a model after the verification and got no answer to, usually because the
+    request failed: hard cases that were not decided, and the report. The review is posted without them,
+    so the comment says so, as it does for review passes that returned nothing."""
+    unanswered = (run.review_map or {}).get("unanswered") or {}
+    try:
+        cases, of = int(unanswered.get("hard_cases") or 0), int(unanswered.get("hard_cases_run") or 0)
+    except (TypeError, ValueError):
+        cases, of = 0, 0
+    out = []
+    if cases > 0:
+        out.append(
+            f"{cases} of {max(cases, of)} closer checks of a contested point returned no result. What they "
+            "were to decide is listed as speculative or left undecided."
+        )
+    if unanswered.get("report"):
+        out.append(
+            "The closing stage of this review returned no result: the summary above is a fixed text, and the "
+            "tests, the commit messages and the discussion were not assessed."
+        )
     return out
 
 
