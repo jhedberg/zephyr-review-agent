@@ -146,6 +146,13 @@ widen an operand, never the composite expression.
   (`strcpy_s`, `memcpy_s`); the non-standard exceptions are `gmtime_r`, `strnlen` and `strtok_r`.
   Anything else from POSIX or GNU (`strdup`, `strlcpy`, `strcasecmp`, `strsep`, `asprintf`,
   `index`, `bzero`) is a violation unless the file is host tooling or native-target only.
+- **Conditional code in the API documentation** (`doc/contribute/style/doxygen.rst`,
+  "Conditional code"; not a numbered rule): a field or declaration that a public header under
+  `include/` compiles in only with a `CONFIG_` symbol is missing from the API documentation
+  unless Doxygen sees it. Its `#if` also tests `defined(__DOXYGEN__)`
+  (`#if defined(CONFIG_X) || defined(__DOXYGEN__)`), or the symbol is in the `PREDEFINED` list
+  of `doc/zephyr.doxyfile.in`. Search that file before you report a missing one; it is a `low`
+  concern of category `documentation`.
 
 ## How to report
 

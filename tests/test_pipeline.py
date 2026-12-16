@@ -650,6 +650,9 @@ def test_coding_guidelines_stage_prompt_covers_the_misra_subset_and_project_rule
         "`len += sizeof(x);` complies",
         "`u16 = (uint16_t)len + sizeof(x);`",
         "widen an operand, never the composite expression",
+        # a conditionally compiled field of a public header reaches the API documentation
+        "defined(__DOXYGEN__)",
+        "`PREDEFINED` list",
     ):
         assert must in text, must
     # The verification stage reads the guide, not the specialist's prompt: it must not confirm such a finding.
