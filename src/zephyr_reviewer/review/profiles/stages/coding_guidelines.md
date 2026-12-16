@@ -40,8 +40,9 @@ unless the change copies the pattern.
 - Implicit conversions that narrow or change the type category are made explicit: an expression
   assigned to an object of a narrower type or another category (10.3), and operands of different
   categories in one arithmetic, comparison or conditional operation, such as signed against
-  unsigned (10.4). A composite expression is not cast to a wider type or another category (10.8).
-  These rules are judged on MISRA's essential type, see below.
+  unsigned (10.4). A composite expression is not assigned to an object of a wider type (10.6),
+  nor cast to a wider type or another category (10.8). These rules are judged on MISRA's
+  essential type, see below.
 - Pointer arithmetic stays within one array; pointers to different objects are not compared
   with `<` or subtracted (18.1 to 18.3); no more than two levels of pointer nesting (18.5); no
   variable-length arrays (18.8); the address of an automatic variable does not outlive it
@@ -49,7 +50,7 @@ unless the change copies the pattern.
 - Unions are used only where the project already uses them for the same purpose; no reading of a
   member other than the one last written (19.2).
 
-**Essential types (10.3, 10.4, 10.8)**
+**Essential types (10.3, 10.4, 10.6, 10.8)**
 
 The 10.x rules look at the *essential type* of an expression, not at the type it has after C's
 integer promotions and usual arithmetic conversions. "It is computed in `int`" or "the operands
@@ -63,6 +64,11 @@ these rules, read the declarations of both sides and work the essential type out
   of its signedness that holds its value. `0U` and `200U` are essentially `unsigned char`:
   `u8 = 200U;` complies, `u8 = 300U;` does not. A constant that fits its destination is not a
   narrowing.
+- `sizeof` of anything but a variable-length array is an integer constant (C11 6.5.3.4), so it
+  too has the essential type of the smallest unsigned type that holds its value, not `size_t`:
+  for a one-byte object `sizeof(x)` is essentially `unsigned char`.
+- A compound assignment `a op= b` is judged as `a = a op b`: with a `uint8_t len`,
+  `len += sizeof(x);` complies for a one-byte `x`.
 - A conditional whose second and third operands are both essentially unsigned, or both signed,
   has the essential type of the higher-ranked one. With a `uint16_t opcode`,
   `u16 = (buf != NULL) ? cmd->opcode : 0U;` complies, and so does
@@ -71,8 +77,17 @@ these rules, read the declarations of both sides and work the essential type out
   value: `u8 = 0;` complies with 10.3. That exception belongs to 10.3 alone. In
   `cond ? u16 : 0` the two operands are of different categories, which 10.4 does not allow.
 
+A composite expression (the result of `+`, `-`, `*`, `~`, `<<` and the other arithmetic and
+bitwise operators, unless it is a constant) keeps the essential type its operands give it, also
+when it is assigned to or cast to a wider type. With a `uint8_t len` and a one-byte `x`:
+
+- `u16 = len + sizeof(x);` assigns an essentially 8-bit value to a wider object (10.6);
+- `u16 = (uint16_t)(len + sizeof(x));` casts a composite expression wider (10.8);
+- `u16 = (uint16_t)len + sizeof(x);` complies.
+
 A proposed fix must not create another violation. Do not propose a plain `0` in place of `0U`
-next to an unsigned operand, and do not propose a cast that the essential type makes redundant.
+next to an unsigned operand, do not propose a cast that the essential type makes redundant, and
+widen an operand, never the composite expression.
 
 **Statements**
 

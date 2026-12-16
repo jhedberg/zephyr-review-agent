@@ -645,6 +645,11 @@ def test_coding_guidelines_stage_prompt_covers_the_misra_subset_and_project_rule
         "`u16 = (buf != NULL) ? cmd->opcode : 0U;` complies",
         "`cond ? u16 : 0`",
         "A proposed fix must not create another violation",
+        # sizeof is a constant, a compound assignment is judged as its expansion, and a fix widens an operand
+        "for a one-byte object `sizeof(x)` is essentially `unsigned char`",
+        "`len += sizeof(x);` complies",
+        "`u16 = (uint16_t)len + sizeof(x);`",
+        "widen an operand, never the composite expression",
     ):
         assert must in text, must
     # The verification stage reads the guide, not the specialist's prompt: it must not confirm such a finding.
