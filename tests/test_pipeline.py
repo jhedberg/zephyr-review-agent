@@ -653,6 +653,18 @@ def test_coding_guidelines_stage_prompt_covers_the_misra_subset_and_project_rule
     assert "coding_guidelines" in CATEGORIES
 
 
+def test_intent_stage_prompt_covers_version_bumps_and_review_history():
+    from zephyr_reviewer.review.pipeline import _stage_prompt
+
+    text = _stage_prompt("intent")
+    for must in (
+        "A concrete claim in the PR title",
+        "an earlier revision of this pull request",
+        "contract of a stable",
+    ):
+        assert must in text, must
+
+
 def test_concerns_with_the_same_file_and_title_merge_and_count_their_drafters():
     concerns: list[Concern] = []
     a = merge_concern(
