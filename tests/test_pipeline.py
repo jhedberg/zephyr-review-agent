@@ -665,6 +665,14 @@ def test_intent_stage_prompt_covers_version_bumps_and_review_history():
         assert must in text, must
 
 
+def test_concurrency_stage_prompt_covers_long_spinlock_sections():
+    from zephyr_reviewer.review.pipeline import _stage_prompt
+
+    text = _stage_prompt("concurrency")
+    assert "`k_spinlock` held over work whose length grows" in text and "a latency concern, not a race" in text
+    assert "Propose a `k_mutex` only when every caller may block" in text
+
+
 def test_concerns_with_the_same_file_and_title_merge_and_count_their_drafters():
     concerns: list[Concern] = []
     a = merge_concern(
