@@ -37,6 +37,9 @@ unless the change copies the pattern.
   (14.1); `for` loops are well-formed with one counter that the body does not modify (14.2).
 - Casts do not drop `const` or `volatile` (11.8), convert between function and object pointers
   (11.1), or between `void *` and integers (11.6); `NULL`, not `0`, for null pointers (11.9).
+- The operands of `~`, `&`, `|` and `^`, and the left operand of `<<` and `>>`, are essentially
+  unsigned (10.1): no bitwise operation on a value of a signed type such as `int`, `long` or
+  `atomic_val_t`.
 - Implicit conversions that narrow or change the type category are made explicit: an expression
   assigned to an object of a narrower type or another category (10.3), and operands of different
   categories in one arithmetic, comparison or conditional operation, such as signed against
@@ -50,7 +53,7 @@ unless the change copies the pattern.
 - Unions are used only where the project already uses them for the same purpose; no reading of a
   member other than the one last written (19.2).
 
-**Essential types (10.3, 10.4, 10.6, 10.8)**
+**Essential types (10.1, 10.3, 10.4, 10.6, 10.8)**
 
 The 10.x rules look at the *essential type* of an expression, not at the type it has after C's
 integer promotions and usual arithmetic conversions. "It is computed in `int`" or "the operands
@@ -85,9 +88,17 @@ when it is assigned to or cast to a wider type. With a `uint8_t len` and a one-b
 - `u16 = (uint16_t)(len + sizeof(x));` casts a composite expression wider (10.8);
 - `u16 = (uint16_t)len + sizeof(x);` complies.
 
+A cast to the other category works the same way. With a `uint32_t flags` and a function `set()`
+that takes a `long`:
+
+- `set((long)(len | flags));` casts a composite expression to another category (10.8);
+- `set((long)len | (long)flags);` gives `|` signed operands (10.1);
+- `uint32_t val = len | flags;` followed by `set((long)val);` complies.
+
 A proposed fix must not create another violation. Do not propose a plain `0` in place of `0U`
 next to an unsigned operand, do not propose a cast that the essential type makes redundant, and
-widen an operand, never the composite expression.
+widen an operand, never the composite expression. Never cast the operands of a bitwise or shift
+operator to a signed type: compute the value in an unsigned object and convert that object.
 
 **Statements**
 
