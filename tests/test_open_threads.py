@@ -56,6 +56,10 @@ def test_only_a_reviewers_thread_that_is_known_to_be_open_on_present_code_counts
         _inline(8, "rev", 80, known=False),  # the state of its thread was not reported
         _inline(9, "unknown", 90),
     ]
+    # Copilot's review is a reviewer; any other automation is not, and neither is a withheld comment.
+    copilot = [_inline(1, "Copilot", 17, is_bot=True), _inline(2, "Copilot", 20, is_bot=True, withheld=True)]
+    by_tools = Discussion(inline=[*copilot, _inline(3, "ci-bot", 60, is_bot=True)], resolution_known=True)
+    assert [c.id for c in by_tools.open_points()] == [1]
     d = Discussion(inline=comments, resolution_known=True, pr_author="author")
     assert [c.id for c in d.open_points()] == [1, 7]
     assert d.open_threads() == {

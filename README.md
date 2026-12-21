@@ -289,8 +289,9 @@ section of the comment: a request the head commit does not address, or a claim t
 contradicts. Turn it off with `include_discussion: "false"`.
 
 In the specialist pipeline a verified finding can say what a reviewer's open inline comment
-already says. The threads that count are started by a person other than the author, on code that
-is still there, and reported by GitHub as unresolved. When there are any, and the summary comment
+already says. The threads that count are started by a person other than the author or by GitHub
+Copilot's code review, on code that is still there, and reported by GitHub as unresolved; no other
+automation's threads count. When there are any, and the summary comment
 is posted, the verification stage gets a list of them by place, author and date (at most 20; what
 they say is in the discussion) and may name one on a finding or a hard case that states the same
 problem. Whether two texts state the same problem is the model's call, and a thread at the same
