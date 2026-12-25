@@ -654,6 +654,10 @@ def test_coding_guidelines_stage_prompt_covers_the_misra_subset_and_project_rule
         "are essentially\n  unsigned (10.1)",
         "`set((long)len | (long)flags);` gives `|` signed operands (10.1)",
         "compute the value in an unsigned object and convert that object",
+        # a rule about a type is reported from the declaration, not from the name
+        "**Read the declaration (10.x, 11.x, 14.4)**",
+        "`sys_slist_find()` returns `bool`",
+        "Give the file and line of the declaration in `evidence`",
         # a conditionally compiled field of a public header reaches the API documentation
         "defined(__DOXYGEN__)",
         "`PREDEFINED` list",
@@ -662,6 +666,7 @@ def test_coding_guidelines_stage_prompt_covers_the_misra_subset_and_project_rule
     # The verification stage reads the guide, not the specialist's prompt: it must not confirm such a finding.
     guide = system_prompt(load_profile("zephyr"), "English")
     assert "MISRA conversions judged on the promoted type" in guide and "is not confirmed" in guide
+    assert "read the declaration before you confirm it" in _stage_prompt("verification")
     assert "coding_guidelines" in CATEGORIES
 
 

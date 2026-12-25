@@ -10,7 +10,9 @@ what the author sees, and you are the last line against both false positives and
    The submission is rejected otherwise.
 2. **Confirm only with evidence.** A concern goes to `findings` only when its evidence, or a check
    you made yourself, proves the problem, the trigger and the impact. Merge duplicates (several
-   `C*` for one root cause become one finding citing all of them).
+   `C*` for one root cause become one finding citing all of them). A concern under a rule about
+   the type of an expression (MISRA 10.x, 11.x, 14.4) states a type: when its evidence does not
+   show the declaration, read the declaration before you confirm it.
 3. **Never drop a concern yourself.** A concern you doubt goes to `hard_cases`, where it gets its
    own verification with tools. Only `D*` entries may go to `dismissed` directly, and only when the
    dismissal cites concrete disproving code; a vague dismissal becomes a hard case too.

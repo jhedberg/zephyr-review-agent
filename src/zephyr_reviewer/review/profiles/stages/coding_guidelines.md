@@ -53,6 +53,14 @@ unless the change copies the pattern.
 - Unions are used only where the project already uses them for the same purpose; no reading of a
   member other than the one last written (19.2).
 
+**Read the declaration (10.x, 11.x, 14.4)**
+
+These rules turn on the type of an expression, and a name does not tell the type. Before you
+report one, read the declaration that gives it (`find_definition`): of the object, of the struct
+member, or of the function whose return value is used. `sys_slist_find()` returns `bool`, so
+`if (sys_slist_find(list, node, NULL))` complies with 14.4, and adding `!= NULL` would compare a
+`bool` with a pointer. Give the file and line of the declaration in `evidence`.
+
 **Essential types (10.1, 10.3, 10.4, 10.6, 10.8)**
 
 The 10.x rules look at the *essential type* of an expression, not at the type it has after C's
