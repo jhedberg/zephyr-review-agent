@@ -440,6 +440,10 @@ async def test_pipeline_end_to_end(mini_repo):
     assert fates["C3"]["fate"] == "confirmed" and fates["C3"]["by"].startswith("H")
     assert fates["C1"]["fate"] == "refuted"
     assert {d["fate"] for d in rm["dismissed_concerns"]} == {"dismissed"}
+    # The record keeps what each pass gave for its dismissal, next to the reason the verification accepted it with.
+    own = {d["title"]: d["dismissal"] for d in rm["dismissed_concerns"]}
+    assert own["k_sem_init count"] == {"reason": "binary semaphore is intended", "evidence": "read_file :28-34"}
+    assert own["I2C_FOO default y"] == {"reason": "gated by DT_HAS", "evidence": "kconfig_symbol I2C_FOO"}
     assert all(c["fate"] != "unaccounted" for c in rm["concerns"] + rm["dismissed_concerns"])
 
     titles = [f.title for f in run.review.findings]

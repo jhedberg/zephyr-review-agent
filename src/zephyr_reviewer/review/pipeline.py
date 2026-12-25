@@ -1369,6 +1369,9 @@ async def run_pipeline(
                 "title": d.title,
                 "file": d.file,
                 "line": d.line,
+                # What the pass itself gave for setting the concern aside. The reason of the fate below is the
+                # verification's, often one for a group of dismissals, and may answer another question.
+                "dismissal": {"reason": d.reason, "evidence": d.evidence},
                 **fates.get(d.id, {"fate": "unaccounted"}),
             }
             for d in dismissals
